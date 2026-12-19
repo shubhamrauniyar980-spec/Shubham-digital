@@ -1,0 +1,201 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isStudioAdmin() {
+      return request.auth != null && request.auth.token.email == 'admin@shubhamdigitalstudio.com';
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'businessName', 'whatsappNumber', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120))
+        && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 30))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOptionalCustomerEmail(data) {
+      return !('customerEmail' in data)
+        || (
+          data.customerEmail is string
+          && data.customerEmail.size() <= 150
+          && (data.customerEmail == '' || (isSignedIn() && (data.customerEmail == request.auth.token.email || isStudioAdmin())))
+        );
+    }
+
+    function isValidOptionalCustomerUid(data) {
+      return !('customerUid' in data)
+        || (
+          data.customerUid is string
+          && data.customerUid.size() <= 128
+          && (data.customerUid == '' || (isSignedIn() && (data.customerUid == request.auth.uid || isStudioAdmin())))
+        );
+    }
+
+    function isValidStudioOrder(data) {
+      return data.keys().hasAll([
+          'orderId', 'createdAt', 'customerName', 'customerPhone',
+          'service', 'packageOrPrice', 'details', 'status'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'createdAt', 'customerName', 'customerPhone',
+          'service', 'packageOrPrice', 'details', 'referenceLink',
+          'customerEmail', 'customerUid', 'businessName', 'deadline', 'status'
+        ])
+        && isValidId(data.orderId)
+        && data.orderId.size() >= 6 && data.orderId.size() <= 40
+        && data.createdAt is timestamp
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 30
+        && data['service'] is string && data['service'].size() >= 1 && data['service'].size() <= 500
+        && data.packageOrPrice is string && data.packageOrPrice.size() >= 1 && data.packageOrPrice.size() <= 120
+        && data.details is string && data.details.size() >= 1 && data.details.size() <= 3000
+        && (!('referenceLink' in data) || (data.referenceLink is string && data.referenceLink.size() <= 500))
+        && (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120))
+        && (!('deadline' in data) || (data.deadline is string && data.deadline.size() <= 30))
+        && isValidOptionalCustomerEmail(data)
+        && isValidOptionalCustomerUid(data)
+        && data.status is string
+        && data.status in ['New', 'Confirmed', 'Contacted', 'In Progress', 'Delivered', 'Cancelled'];
+    }
+
+    function isValidOrderStatusSummary(data) {
+      return data.keys().hasAll(['orderId', 'service', 'packageOrPrice', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orderId', 'service', 'packageOrPrice', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.orderId)
+        && data.orderId.size() >= 6 && data.orderId.size() <= 40
+        && data['service'] is string && data['service'].size() >= 1 && data['service'].size() <= 500
+        && data.packageOrPrice is string && data.packageOrPrice.size() >= 1 && data.packageOrPrice.size() <= 120
+        && data.status is string
+        && data.status in ['New', 'Confirmed', 'Contacted', 'In Progress', 'Delivered', 'Cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioReview(data) {
+      return data.keys().hasAll([
+          'reviewId', 'reviewerName', 'serviceUsed', 'rating', 'comment', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'reviewId', 'reviewerName', 'serviceUsed', 'rating', 'comment', 'createdAt'
+        ])
+        && isValidId(data.reviewId)
+        && data.reviewId.size() >= 6 && data.reviewId.size() <= 40
+        && data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 80
+        && data.serviceUsed is string && data.serviceUsed.size() >= 1 && data.serviceUsed.size() <= 80
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() >= 5 && data.comment.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Private Customer Profiles (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isStudioAdmin());
+      allow list: if isStudioAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'businessName', 'whatsappNumber', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 5. Studio Orders (Customers read own orders by UID; Admin reads/updates/deletes all)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isStudioAdmin() || (isSignedIn() && existing().customerUid == request.auth.uid)
+      );
+      allow list: if isStudioAdmin() || (isSignedIn() && existing().customerUid == request.auth.uid);
+      allow create: if isValidId(orderId)
+        && isValidStudioOrder(incoming())
+        && incoming().orderId == orderId
+        && incoming().status == 'New'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(orderId)
+        && isStudioAdmin()
+        && isValidStudioOrder(incoming())
+        && incoming().orderId == existing().orderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(orderId) && isStudioAdmin();
+    }
+
+    // 6. Non-PII Order Status Tracker (Exact ID lookup only; list blocked to prevent scraping)
+    match /order_statuses/{orderId} {
+      allow get: if isValidId(orderId);
+      allow list: if false;
+      allow create: if isValidId(orderId)
+        && isValidOrderStatusSummary(incoming())
+        && incoming().orderId == orderId
+        && (incoming().status == 'New' || isStudioAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId)
+        && isStudioAdmin()
+        && isValidOrderStatusSummary(incoming())
+        && incoming().orderId == existing().orderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(orderId) && isStudioAdmin();
+    }
+
+    // 7. Customer Reviews (Public read; valid non-PII create; admin-only delete)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+      allow create: if isValidId(reviewId)
+        && isValidStudioReview(incoming())
+        && incoming().reviewId == reviewId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(reviewId) && isStudioAdmin();
+    }
+  }
+}

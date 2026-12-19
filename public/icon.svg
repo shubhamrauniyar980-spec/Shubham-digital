@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f2d272" />
+      <stop offset="48%" stop-color="#c9a227" />
+      <stop offset="100%" stop-color="#9e7614" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="#0b0b0b" />
+  <rect x="22" y="22" width="468" height="468" rx="80" fill="none" stroke="url(#goldGrad)" stroke-width="4" stroke-opacity="0.35" />
+  <text
+    x="252"
+    y="310"
+    text-anchor="middle"
+    font-family="Outfit, 'Plus Jakarta Sans', Arial, sans-serif"
+    font-weight="800"
+    font-size="228"
+    letter-spacing="-14"
+    fill="url(#goldGrad)"
+  >SD</text>
+  <path
+    d="M84 342 C178 242, 314 156, 434 196 C348 188, 224 252, 84 342 Z"
+    fill="#0b0b0b"
+    opacity="0.7"
+  />
+  <path
+    d="M78 344 C178 232, 318 148, 438 194 C346 184, 218 250, 78 344 Z"
+    fill="url(#goldGrad)"
+  />
+  <polygon points="298,242 298,298 344,270" fill="#0b0b0b" />
+</svg>

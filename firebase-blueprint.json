@@ -1,0 +1,250 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile record for a signed-in customer.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Customer display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address.",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Optional saved business or brand name.",
+          "maxLength": 120
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "description": "Optional saved WhatsApp contact number.",
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "StudioOrder": {
+      "title": "StudioOrder",
+      "description": "Customer order submitted to Firestore and forwarded to WhatsApp.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "Readable order ID (e.g. SDS-20261216-0042).",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the order was created."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer full name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer WhatsApp / phone number.",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "service": {
+          "type": "string",
+          "description": "Selected studio service(s).",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "packageOrPrice": {
+          "type": "string",
+          "description": "Package or estimated price in NPR.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "details": {
+          "type": "string",
+          "description": "Full project details and service specifications.",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "referenceLink": {
+          "type": "string",
+          "description": "Optional reference URL.",
+          "maxLength": 500
+        },
+        "customerEmail": {
+          "type": "string",
+          "description": "Customer Google email if signed in.",
+          "maxLength": 150
+        },
+        "customerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the customer if signed in when ordering, or empty string for guests.",
+          "maxLength": 128
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Optional business or hotel name.",
+          "maxLength": 120
+        },
+        "deadline": {
+          "type": "string",
+          "description": "Optional target delivery deadline.",
+          "maxLength": 30
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Confirmed", "Contacted", "In Progress", "Delivered", "Cancelled"],
+          "description": "Order workflow status managed in the Admin Panel."
+        }
+      },
+      "required": [
+        "orderId",
+        "createdAt",
+        "customerName",
+        "customerPhone",
+        "service",
+        "packageOrPrice",
+        "details",
+        "status"
+      ]
+    },
+    "OrderStatusSummary": {
+      "title": "OrderStatusSummary",
+      "description": "Non-PII live order tracking record looked up by exact Order ID.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "Readable order ID (e.g. SDS-20261216-0042).",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "service": {
+          "type": "string",
+          "description": "Selected studio service(s).",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "packageOrPrice": {
+          "type": "string",
+          "description": "Estimated NPR price label.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Confirmed", "Contacted", "In Progress", "Delivered", "Cancelled"],
+          "description": "Current studio workflow status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was placed."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when status was last updated."
+        }
+      },
+      "required": ["orderId", "service", "packageOrPrice", "status", "createdAt", "updatedAt"]
+    },
+    "StudioReview": {
+      "title": "StudioReview",
+      "description": "Public customer review submitted on the website (no PII stored).",
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "description": "Unique review document ID (e.g. REV-20261216-0042).",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reviewerName": {
+          "type": "string",
+          "description": "Public display name entered by reviewer.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "serviceUsed": {
+          "type": "string",
+          "description": "Service or project type reviewed.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Review message from visitor or customer.",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when review was submitted."
+        }
+      },
+      "required": [
+        "reviewId",
+        "reviewerName",
+        "serviceUsed",
+        "rating",
+        "comment",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile data isolated to the authenticated owner."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/StudioOrder" },
+      "description": "Studio orders: anyone can create with valid schema and status 'New'; signed-in owners can read their own orders; admin can read, update status, or delete."
+    },
+    "/order_statuses/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderStatusSummary" },
+      "description": "Non-PII order status tracker lookup by exact Order ID (no list access); updated by admin."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/StudioReview" },
+      "description": "Customer reviews: publicly readable, anyone can post a valid non-PII review, only admin can delete."
+    }
+  }
+}
