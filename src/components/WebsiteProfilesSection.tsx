@@ -18,6 +18,8 @@ import {
   Wifi,
 } from 'lucide-react';
 import type { ServiceId } from '../data/studioData';
+import businessWebImg from '../assets/images/service_web_design_1797305928509.jpg';
+import hotelWebImg from '../assets/images/hotel_web_showcase_1797427910254.jpg';
 
 interface WebsiteProfilesSectionProps {
   onSelectService: (serviceId: ServiceId) => void;
@@ -157,7 +159,7 @@ export function WebsiteProfilesSection({ onSelectService }: WebsiteProfilesSecti
                         </div>
                         <div className="col-span-5 rounded-xl overflow-hidden border border-[#111111]/10 aspect-[4/3] bg-[#FAF6EC]">
                           <img
-                            src="/src/assets/images/service_web_design_1797305928509.jpg"
+                            src={businessWebImg}
                             alt="Modern business website showcase"
                             className="w-full h-full object-cover"
                             referrerPolicy="no-referrer"
@@ -367,7 +369,7 @@ export function WebsiteProfilesSection({ onSelectService }: WebsiteProfilesSecti
                       <div className="grid grid-cols-3 gap-2.5">
                         <div className="col-span-2 rounded-xl overflow-hidden border border-[#D4A13E]/30 aspect-[16/10] bg-black">
                           <img
-                            src="/src/assets/images/hotel_web_showcase_1797427910254.jpg"
+                            src={hotelWebImg}
                             alt="Luxury hotel lobby & suite showcase"
                             className="w-full h-full object-cover"
                             referrerPolicy="no-referrer"

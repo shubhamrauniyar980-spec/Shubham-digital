@@ -14,7 +14,7 @@
  * ============================================================================
  */
 
-const CACHE_VERSION = 'sds-pwa-v3';
+const CACHE_VERSION = 'sds-pwa-v4';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;
 

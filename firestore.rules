@@ -24,10 +24,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
@@ -36,17 +32,57 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email == 'admin@shubhamdigitalstudio.com';
     }
 
+    function isValidOrderStatus(status) {
+      return status is string && status in [
+        'New Order',
+        'Under Review',
+        'Confirmed',
+        'In Progress',
+        'Completed',
+        'Cancelled',
+        'New',
+        'Contacted',
+        'Delivered'
+      ];
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['en', 'ne', 'ro'];
+    }
+
     // 3. Entity Validation Blueprints
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'displayName', 'email', 'businessName', 'whatsappNumber', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'businessName', 'whatsappNumber', 'preferredLanguage', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.uid == request.auth.uid
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
         && (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120))
         && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 30))
+        && (!('preferredLanguage' in data) || isValidLanguage(data.preferredLanguage))
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogService(data) {
+      return data.keys().hasAll(['serviceId', 'categoryId', 'title', 'description', 'enabled', 'updatedAt'])
+        && data.keys().hasOnly([
+          'serviceId', 'categoryId', 'title', 'shortDescription', 'description',
+          'suitableFor', 'priceLabel', 'imageUrl', 'features', 'enabled', 'sortOrder', 'updatedAt'
+        ])
+        && isValidId(data.serviceId)
+        && data.serviceId.size() <= 80
+        && data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && (!('shortDescription' in data) || (data.shortDescription is string && data.shortDescription.size() <= 300))
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && (!('suitableFor' in data) || (data.suitableFor is string && data.suitableFor.size() <= 200))
+        && (!('priceLabel' in data) || (data.priceLabel is string && data.priceLabel.size() <= 120))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && (!('features' in data) || (data.features is list && data.features.size() <= 20 && (data.features.size() == 0 || data.features[0] is string)))
+        && data.enabled is bool
+        && (!('sortOrder' in data) || data.sortOrder is int)
         && data.updatedAt is timestamp;
     }
 
@@ -74,25 +110,42 @@ service cloud.firestore {
           'service', 'packageOrPrice', 'details', 'status'
         ])
         && data.keys().hasOnly([
-          'orderId', 'createdAt', 'customerName', 'customerPhone',
-          'service', 'packageOrPrice', 'details', 'referenceLink',
-          'customerEmail', 'customerUid', 'businessName', 'deadline', 'status'
+          'orderId', 'createdAt', 'updatedAt', 'customerName', 'customerPhone',
+          'service', 'serviceId', 'projectTitle', 'packageOrPrice', 'budget',
+          'details', 'preferredRequirements', 'additionalInstructions',
+          'referenceLink', 'attachmentUrls', 'customerEmail', 'customerUid',
+          'businessName', 'deadline', 'status'
         ])
         && isValidId(data.orderId)
         && data.orderId.size() >= 6 && data.orderId.size() <= 40
         && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp)
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
         && data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 30
         && data['service'] is string && data['service'].size() >= 1 && data['service'].size() <= 500
+        && (!('serviceId' in data) || (data.serviceId is string && data.serviceId.size() <= 80))
+        && (!('projectTitle' in data) || (data.projectTitle is string && data.projectTitle.size() <= 160))
         && data.packageOrPrice is string && data.packageOrPrice.size() >= 1 && data.packageOrPrice.size() <= 120
+        && (!('budget' in data) || (data.budget is string && data.budget.size() <= 120))
         && data.details is string && data.details.size() >= 1 && data.details.size() <= 3000
+        && (!('preferredRequirements' in data) || (data.preferredRequirements is string && data.preferredRequirements.size() <= 1000))
+        && (!('additionalInstructions' in data) || (data.additionalInstructions is string && data.additionalInstructions.size() <= 1000))
         && (!('referenceLink' in data) || (data.referenceLink is string && data.referenceLink.size() <= 500))
+        && (!('attachmentUrls' in data) || (data.attachmentUrls is list && data.attachmentUrls.size() <= 5 && (data.attachmentUrls.size() == 0 || data.attachmentUrls[0] is map)))
         && (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120))
         && (!('deadline' in data) || (data.deadline is string && data.deadline.size() <= 30))
         && isValidOptionalCustomerEmail(data)
         && isValidOptionalCustomerUid(data)
-        && data.status is string
-        && data.status in ['New', 'Confirmed', 'Contacted', 'In Progress', 'Delivered', 'Cancelled'];
+        && isValidOrderStatus(data.status);
+    }
+
+    function isValidAdminOrderNote(data) {
+      return data.keys().hasAll(['orderId', 'notes', 'updatedAt'])
+        && data.keys().hasOnly(['orderId', 'notes', 'updatedAt'])
+        && isValidId(data.orderId)
+        && data.orderId.size() >= 6 && data.orderId.size() <= 40
+        && data.notes is string && data.notes.size() <= 2000
+        && data.updatedAt is timestamp;
     }
 
     function isValidOrderStatusSummary(data) {
@@ -102,9 +155,39 @@ service cloud.firestore {
         && data.orderId.size() >= 6 && data.orderId.size() <= 40
         && data['service'] is string && data['service'].size() >= 1 && data['service'].size() <= 500
         && data.packageOrPrice is string && data.packageOrPrice.size() >= 1 && data.packageOrPrice.size() <= 120
-        && data.status is string
-        && data.status in ['New', 'Confirmed', 'Contacted', 'In Progress', 'Delivered', 'Cancelled']
+        && isValidOrderStatus(data.status)
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['notificationId', 'userId', 'title', 'message', 'type', 'read', 'createdAt'])
+        && data.keys().hasOnly(['notificationId', 'userId', 'orderId', 'title', 'message', 'type', 'read', 'createdAt'])
+        && isValidId(data.notificationId)
+        && data.notificationId.size() >= 6 && data.notificationId.size() <= 60
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && (!('orderId' in data) || (data.orderId is string && data.orderId.size() <= 40))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.type is string && data.type in ['order_submitted', 'status_update', 'order_confirmed', 'order_completed', 'order_cancelled']
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudioSettings(data) {
+      return data.keys().hasAll(['whatsappNumber', 'updatedAt'])
+        && data.keys().hasOnly([
+          'whatsappNumber', 'studioName', 'tagline', 'contactEmail',
+          'location', 'defaultLanguage', 'announcement', 'disabledCategories', 'updatedAt'
+        ])
+        && data.whatsappNumber is string && data.whatsappNumber.size() >= 6 && data.whatsappNumber.size() <= 20
+        && (!('studioName' in data) || (data.studioName is string && data.studioName.size() <= 120))
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 200))
+        && (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 150))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 150))
+        && (!('defaultLanguage' in data) || isValidLanguage(data.defaultLanguage))
+        && (!('announcement' in data) || (data.announcement is string && data.announcement.size() <= 300))
+        && (!('disabledCategories' in data) || (data.disabledCategories is list && data.disabledCategories.size() <= 20 && (data.disabledCategories.size() == 0 || data.disabledCategories[0] is string)))
         && data.updatedAt is timestamp;
     }
 
@@ -129,51 +212,86 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isOwner(userId) || isStudioAdmin());
       allow list: if isStudioAdmin();
       allow create: if isValidId(userId)
-        && isVerified()
         && isOwner(userId)
         && isValidUserProfile(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
-        && isVerified()
         && isOwner(userId)
         && isValidUserProfile(incoming())
         && incoming().uid == existing().uid
         && incoming().email == existing().email
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'businessName', 'whatsappNumber', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'businessName', 'whatsappNumber', 'preferredLanguage', 'updatedAt']);
       allow delete: if false;
     }
 
-    // 5. Studio Orders (Customers read own orders by UID; Admin reads/updates/deletes all)
+    // 5. Admin-Managed Services Catalogue
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create: if isValidId(serviceId)
+        && isStudioAdmin()
+        && isValidCatalogService(incoming())
+        && incoming().serviceId == serviceId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId)
+        && isStudioAdmin()
+        && isValidCatalogService(incoming())
+        && incoming().serviceId == existing().serviceId
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(serviceId) && isStudioAdmin();
+    }
+
+    // 6. Studio Orders (Customers create & read own orders; Admin reads/updates/deletes all)
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && (
         isStudioAdmin() || (isSignedIn() && existing().customerUid == request.auth.uid)
       );
       allow list: if isStudioAdmin() || (isSignedIn() && existing().customerUid == request.auth.uid);
       allow create: if isValidId(orderId)
+        && isSignedIn()
         && isValidStudioOrder(incoming())
         && incoming().orderId == orderId
-        && incoming().status == 'New'
+        && incoming().customerUid == request.auth.uid
+        && incoming().status in ['New Order', 'New']
         && incoming().createdAt == request.time;
       allow update: if isValidId(orderId)
         && isStudioAdmin()
         && isValidStudioOrder(incoming())
         && incoming().orderId == existing().orderId
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'packageOrPrice', 'updatedAt']);
       allow delete: if isValidId(orderId) && isStudioAdmin();
     }
 
-    // 6. Non-PII Order Status Tracker (Exact ID lookup only; list blocked to prevent scraping)
+    // 7. Admin-Only Internal Order Notes
+    match /admin_order_notes/{orderId} {
+      allow get: if isValidId(orderId) && isStudioAdmin();
+      allow list: if isStudioAdmin();
+      allow create: if isValidId(orderId)
+        && isStudioAdmin()
+        && isValidAdminOrderNote(incoming())
+        && incoming().orderId == orderId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId)
+        && isStudioAdmin()
+        && isValidAdminOrderNote(incoming())
+        && incoming().orderId == existing().orderId
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(orderId) && isStudioAdmin();
+    }
+
+    // 8. Non-PII Order Status Tracker (Exact ID lookup only)
     match /order_statuses/{orderId} {
       allow get: if isValidId(orderId);
       allow list: if false;
       allow create: if isValidId(orderId)
+        && isSignedIn()
         && isValidOrderStatusSummary(incoming())
         && incoming().orderId == orderId
-        && (incoming().status == 'New' || isStudioAdmin())
+        && (incoming().status in ['New Order', 'New'] || isStudioAdmin())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(orderId)
@@ -182,11 +300,54 @@ service cloud.firestore {
         && incoming().orderId == existing().orderId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'packageOrPrice', 'updatedAt']);
       allow delete: if isValidId(orderId) && isStudioAdmin();
     }
 
-    // 7. Customer Reviews (Public read; valid non-PII create; admin-only delete)
+    // 9. Persistent In-Dashboard Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (
+        isStudioAdmin() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
+      allow list: if isStudioAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(notificationId)
+        && isSignedIn()
+        && isValidNotification(incoming())
+        && incoming().notificationId == notificationId
+        && incoming().createdAt == request.time
+        && (
+          isStudioAdmin()
+          || incoming().userId == request.auth.uid
+          || incoming().userId == 'admin'
+        );
+      allow update: if isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().notificationId == existing().notificationId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        && (isStudioAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow delete: if isValidId(notificationId) && (
+        isStudioAdmin() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
+    }
+
+    // 10. Studio Settings (Public read for WhatsApp number & site info; Admin write)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isValidId(settingId)
+        && isStudioAdmin()
+        && isValidStudioSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId)
+        && isStudioAdmin()
+        && isValidStudioSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 11. Customer Reviews (Public read; valid non-PII create; admin delete)
     match /reviews/{reviewId} {
       allow get: if isValidId(reviewId);
       allow list: if true;

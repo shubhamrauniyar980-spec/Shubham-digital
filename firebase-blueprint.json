@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private profile record for a signed-in customer.",
+      "description": "Private profile record for a registered customer.",
       "type": "object",
       "properties": {
         "uid": {
@@ -21,7 +21,7 @@
         "email": {
           "type": "string",
           "format": "email",
-          "description": "Verified Google account email address.",
+          "description": "Customer email address.",
           "minLength": 3,
           "maxLength": 150
         },
@@ -34,6 +34,11 @@
           "type": "string",
           "description": "Optional saved WhatsApp contact number.",
           "maxLength": 30
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "ne", "ro"],
+          "description": "Customer preferred UI language."
         },
         "createdAt": {
           "type": "string",
@@ -48,6 +53,65 @@
       },
       "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
     },
+    "CatalogService": {
+      "title": "CatalogService",
+      "description": "Admin-managed agency service item displayed in the catalogue.",
+      "type": "object",
+      "properties": {
+        "serviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "shortDescription": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "suitableFor": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "priceLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "features": {
+          "type": "array",
+          "description": "Up to 20 deliverables/features."
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["serviceId", "categoryId", "title", "description", "enabled", "updatedAt"]
+    },
     "StudioOrder": {
       "title": "StudioOrder",
       "description": "Customer order submitted to Firestore and forwarded to WhatsApp.",
@@ -55,75 +119,100 @@
       "properties": {
         "orderId": {
           "type": "string",
-          "description": "Readable order ID (e.g. SDS-20261216-0042).",
           "minLength": 6,
           "maxLength": 40,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "createdAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the order was created."
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         },
         "customerName": {
           "type": "string",
-          "description": "Customer full name.",
           "minLength": 1,
           "maxLength": 100
         },
         "customerPhone": {
           "type": "string",
-          "description": "Customer WhatsApp / phone number.",
           "minLength": 6,
           "maxLength": 30
         },
         "service": {
           "type": "string",
-          "description": "Selected studio service(s).",
           "minLength": 1,
           "maxLength": 500
         },
+        "serviceId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "projectTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
         "packageOrPrice": {
           "type": "string",
-          "description": "Package or estimated price in NPR.",
           "minLength": 1,
+          "maxLength": 120
+        },
+        "budget": {
+          "type": "string",
           "maxLength": 120
         },
         "details": {
           "type": "string",
-          "description": "Full project details and service specifications.",
           "minLength": 1,
           "maxLength": 3000
         },
+        "preferredRequirements": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "additionalInstructions": {
+          "type": "string",
+          "maxLength": 1000
+        },
         "referenceLink": {
           "type": "string",
-          "description": "Optional reference URL.",
           "maxLength": 500
+        },
+        "attachmentUrls": {
+          "type": "array",
+          "description": "Up to 5 uploaded reference file links (metadata objects or URLs)."
         },
         "customerEmail": {
           "type": "string",
-          "description": "Customer Google email if signed in.",
           "maxLength": 150
         },
         "customerUid": {
           "type": "string",
-          "description": "Firebase Auth UID of the customer if signed in when ordering, or empty string for guests.",
           "maxLength": 128
         },
         "businessName": {
           "type": "string",
-          "description": "Optional business or hotel name.",
           "maxLength": 120
         },
         "deadline": {
           "type": "string",
-          "description": "Optional target delivery deadline.",
           "maxLength": 30
         },
         "status": {
           "type": "string",
-          "enum": ["New", "Confirmed", "Contacted", "In Progress", "Delivered", "Cancelled"],
-          "description": "Order workflow status managed in the Admin Panel."
+          "enum": [
+            "New Order",
+            "Under Review",
+            "Confirmed",
+            "In Progress",
+            "Completed",
+            "Cancelled",
+            "New",
+            "Contacted",
+            "Delivered"
+          ]
         }
       },
       "required": [
@@ -137,6 +226,28 @@
         "status"
       ]
     },
+    "AdminOrderNote": {
+      "title": "AdminOrderNote",
+      "description": "Private internal studio notes visible only to authorized administrators.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["orderId", "notes", "updatedAt"]
+    },
     "OrderStatusSummary": {
       "title": "OrderStatusSummary",
       "description": "Non-PII live order tracking record looked up by exact Order ID.",
@@ -144,40 +255,139 @@
       "properties": {
         "orderId": {
           "type": "string",
-          "description": "Readable order ID (e.g. SDS-20261216-0042).",
           "minLength": 6,
           "maxLength": 40,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "service": {
           "type": "string",
-          "description": "Selected studio service(s).",
           "minLength": 1,
           "maxLength": 500
         },
         "packageOrPrice": {
           "type": "string",
-          "description": "Estimated NPR price label.",
           "minLength": 1,
           "maxLength": 120
         },
         "status": {
           "type": "string",
-          "enum": ["New", "Confirmed", "Contacted", "In Progress", "Delivered", "Cancelled"],
-          "description": "Current studio workflow status."
+          "enum": [
+            "New Order",
+            "Under Review",
+            "Confirmed",
+            "In Progress",
+            "Completed",
+            "Cancelled",
+            "New",
+            "Contacted",
+            "Delivered"
+          ]
         },
         "createdAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when order was placed."
+          "format": "date-time"
         },
         "updatedAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when status was last updated."
+          "format": "date-time"
         }
       },
       "required": ["orderId", "service", "packageOrPrice", "status", "createdAt", "updatedAt"]
+    },
+    "StudioNotification": {
+      "title": "StudioNotification",
+      "description": "Persistent in-dashboard notification for a customer or the admin team.",
+      "type": "object",
+      "properties": {
+        "notificationId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "orderId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "order_submitted",
+            "status_update",
+            "order_confirmed",
+            "order_completed",
+            "order_cancelled"
+          ]
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["notificationId", "userId", "title", "message", "type", "read", "createdAt"]
+    },
+    "StudioSettings": {
+      "title": "StudioSettings",
+      "description": "Admin-managed studio settings (WhatsApp number, tagline, content, categories).",
+      "type": "object",
+      "properties": {
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 20
+        },
+        "studioName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "defaultLanguage": {
+          "type": "string",
+          "enum": ["en", "ne", "ro"]
+        },
+        "announcement": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "disabledCategories": {
+          "type": "array",
+          "description": "List of disabled category IDs (max 20)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["whatsappNumber", "updatedAt"]
     },
     "StudioReview": {
       "title": "StudioReview",
@@ -186,37 +396,31 @@
       "properties": {
         "reviewId": {
           "type": "string",
-          "description": "Unique review document ID (e.g. REV-20261216-0042).",
           "minLength": 6,
           "maxLength": 40,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "reviewerName": {
           "type": "string",
-          "description": "Public display name entered by reviewer.",
           "minLength": 1,
           "maxLength": 80
         },
         "serviceUsed": {
           "type": "string",
-          "description": "Service or project type reviewed.",
           "minLength": 1,
           "maxLength": 80
         },
         "rating": {
-          "type": "integer",
-          "description": "Star rating from 1 to 5."
+          "type": "integer"
         },
         "comment": {
           "type": "string",
-          "description": "Review message from visitor or customer.",
           "minLength": 5,
           "maxLength": 500
         },
         "createdAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when review was submitted."
+          "format": "date-time"
         }
       },
       "required": [
@@ -232,19 +436,35 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user profile data isolated to the authenticated owner."
+      "description": "Private user profile data isolated to the authenticated owner and admin."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/CatalogService" },
+      "description": "Publicly readable service overrides managed strictly by studio admin."
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/StudioOrder" },
-      "description": "Studio orders: anyone can create with valid schema and status 'New'; signed-in owners can read their own orders; admin can read, update status, or delete."
+      "description": "Studio orders: signed-in customers create and read own orders; admin manages all."
+    },
+    "/admin_order_notes/{orderId}": {
+      "schema": { "$ref": "#/entities/AdminOrderNote" },
+      "description": "Admin-only private internal notes for orders."
     },
     "/order_statuses/{orderId}": {
       "schema": { "$ref": "#/entities/OrderStatusSummary" },
-      "description": "Non-PII order status tracker lookup by exact Order ID (no list access); updated by admin."
+      "description": "Non-PII order status tracker lookup by exact Order ID (no list access)."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/StudioNotification" },
+      "description": "In-dashboard notifications isolated to recipient userId or studio admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StudioSettings" },
+      "description": "Publicly readable studio settings managed exclusively by studio admin."
     },
     "/reviews/{reviewId}": {
       "schema": { "$ref": "#/entities/StudioReview" },
-      "description": "Customer reviews: publicly readable, anyone can post a valid non-PII review, only admin can delete."
+      "description": "Customer reviews: publicly readable, valid non-PII create, admin delete."
     }
   }
 }

@@ -1,80 +1,186 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import {
+  collection,
+  doc,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+} from 'firebase/firestore';
 import {
   ADMIN_EMAIL,
   ADMIN_USERNAME,
-  MAINTENANCE_MODE,
   OWNER_WHATSAPP,
   firebaseConfig,
 } from './config/studioConfig';
-import { auth } from './lib/firebase';
-import type { ServiceId } from './data/studioData';
-import type { AppLanguage } from './i18n/translations';
+import {
+  mergeCatalogServices,
+  type CatalogServiceItem,
+} from './data/catalogData';
+import {
+  readStoredLanguage,
+  saveStoredLanguage,
+  type AppLanguage,
+} from './i18n/translations';
+import { auth, db } from './lib/firebase';
+import {
+  DEFAULT_STUDIO_SETTINGS,
+  type StudioSettingsData,
+} from './lib/orderHelpers';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { IntroVideoOverlay } from './components/IntroVideoOverlay';
-import { Navbar } from './components/Navbar';
-import { HeroSection } from './components/HeroSection';
-import { PosterShowcaseSection } from './components/PosterShowcaseSection';
-import { ServicesSection } from './components/ServicesSection';
-import { WebsiteProfilesSection } from './components/WebsiteProfilesSection';
-import { PortfolioSection } from './components/PortfolioSection';
-import { PricingSection } from './components/PricingSection';
-import { OrderFormSection } from './components/OrderFormSection';
-import { OrderStatusSection } from './components/OrderStatusSection';
-import { AboutSection } from './components/AboutSection';
-import { ReviewsSection } from './components/ReviewsSection';
-import { FaqSection, Footer } from './components/FaqAndFooter';
+import { AuthPortal } from './components/AuthPortal';
+import { CustomerDashboard, type UserProfileRecord } from './components/CustomerDashboard';
 import { AdminPanel } from './components/AdminPanel';
+import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
-import { MaintenanceScreen } from './components/MaintenanceScreen';
 
-// Top-level reference to EDIT-ME configuration (see src/config/studioConfig.ts for setup README)
 export { OWNER_WHATSAPP, ADMIN_USERNAME, ADMIN_EMAIL, firebaseConfig };
 
 function isAdminPath(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/');
 }
 
+const EMPTY_PROFILE: UserProfileRecord = {
+  displayName: '',
+  businessName: '',
+  whatsappNumber: '',
+};
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [previewIntroUrl, setPreviewIntroUrl] = useState<string | null>(null);
-  const [language, setLanguage] = useState<AppLanguage>('en');
+  const [language, setLanguage] = useState<AppLanguage>(() => readStoredLanguage());
+  const [profile, setProfile] = useState<UserProfileRecord>(EMPTY_PROFILE);
+  const [settings, setSettings] = useState<StudioSettingsData>({
+    ...DEFAULT_STUDIO_SETTINGS,
+    whatsappNumber: OWNER_WHATSAPP,
+  });
+  const [serviceOverrides, setServiceOverrides] = useState<Partial<CatalogServiceItem>[]>([]);
+
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
-  const [orderConfirmationVisible, setOrderConfirmationVisible] = useState(false);
-  const [lastOrderId, setLastOrderId] = useState<string | null>(null);
   const [adminLoginTyping, setAdminLoginTyping] = useState(false);
   const [manualInstallSignal, setManualInstallSignal] = useState(0);
 
   const pwa = usePWAInstall();
 
-  const [selectedServices, setSelectedServices] = useState<Record<ServiceId, boolean>>({
-    poster: false,
-    video_10s: true,
-    video_30s: false,
-    website_business: false,
-    website_hotel: false,
-    logo: false,
-  });
-
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       setAuthReady(true);
+      if (!firebaseUser) {
+        setProfile(EMPTY_PROFILE);
+      }
     });
     return unsubscribe;
   }, []);
 
   useEffect(() => {
-    const handlePopState = () => {
-      setPathname(window.location.pathname);
-    };
+    const handlePopState = () => setPathname(window.location.pathname);
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  // Load live Studio Settings (/settings/studio)
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'settings', 'studio'),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        const nextLang =
+          data.defaultLanguage === 'ne' || data.defaultLanguage === 'ro'
+            ? data.defaultLanguage
+            : 'en';
+        setSettings({
+          whatsappNumber: String(data.whatsappNumber || OWNER_WHATSAPP),
+          studioName: String(data.studioName || DEFAULT_STUDIO_SETTINGS.studioName),
+          tagline: String(data.tagline || DEFAULT_STUDIO_SETTINGS.tagline),
+          contactEmail: String(data.contactEmail || DEFAULT_STUDIO_SETTINGS.contactEmail),
+          location: String(data.location || DEFAULT_STUDIO_SETTINGS.location),
+          defaultLanguage: nextLang,
+          announcement: String(data.announcement || ''),
+          disabledCategories: Array.isArray(data.disabledCategories)
+            ? data.disabledCategories.filter((c): c is string => typeof c === 'string')
+            : [],
+        });
+      },
+      () => {
+        // Fallback to defaults silently if settings doc doesn't exist yet
+      }
+    );
+    return unsub;
+  }, []);
+
+  // Load live Catalog Service overrides (/services)
+  useEffect(() => {
+    const unsub = onSnapshot(
+      query(collection(db, 'services'), limit(100)),
+      (snap) => {
+        const list: Partial<CatalogServiceItem>[] = snap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          ...docSnap.data(),
+        }));
+        setServiceOverrides(list);
+      },
+      () => {
+        // Fallback to defaults cleanly
+      }
+    );
+    return unsub;
+  }, []);
+
+  // Sync customer profile & preferredLanguage when signed in
+  useEffect(() => {
+    if (!user) return;
+    const unsub = onSnapshot(
+      doc(db, 'users', user.uid),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        const pref = data.preferredLanguage;
+        setProfile({
+          displayName: String(data.displayName || user.displayName || ''),
+          businessName: String(data.businessName || ''),
+          whatsappNumber: String(data.whatsappNumber || ''),
+          preferredLanguage:
+            pref === 'en' || pref === 'ne' || pref === 'ro' ? pref : undefined,
+        });
+        if (pref === 'en' || pref === 'ne' || pref === 'ro') {
+          setLanguage(pref);
+          saveStoredLanguage(pref);
+        }
+      },
+      () => {
+        // Non-blocking
+      }
+    );
+    return unsub;
+  }, [user]);
+
+  const handleChangeLanguage = (nextLang: AppLanguage) => {
+    setLanguage(nextLang);
+    saveStoredLanguage(nextLang);
+    if (user) {
+      void setDoc(
+        doc(db, 'users', user.uid),
+        {
+          uid: user.uid,
+          email: user.email || '',
+          displayName: profile.displayName || user.displayName || 'Client',
+          preferredLanguage: nextLang,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      ).catch(() => {
+        // Local persistence still works immediately
+      });
+    }
+  };
 
   const navigateTo = (targetPath: string) => {
     if (window.location.pathname !== targetPath) {
@@ -84,23 +190,10 @@ export default function App() {
     }
   };
 
-  const handleSelectAndScroll = (serviceId: ServiceId) => {
-    setSelectedServices((prev) => ({
-      ...prev,
-      [serviceId]: true,
-    }));
-    const orderEl = document.getElementById('order');
-    if (orderEl) {
-      orderEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
-
-  const handleToggleService = (serviceId: ServiceId) => {
-    setSelectedServices((prev) => ({
-      ...prev,
-      [serviceId]: !prev[serviceId],
-    }));
-  };
+  const catalogServices = useMemo(
+    () => mergeCatalogServices(serviceOverrides, settings.disabledCategories),
+    [serviceOverrides, settings.disabledCategories]
+  );
 
   const onAdminRoute = isAdminPath(pathname);
   const isVerifiedAdmin =
@@ -108,11 +201,7 @@ export default function App() {
     Boolean(user) &&
     user?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
 
-  const isMaintenanceBlocked = MAINTENANCE_MODE && !onAdminRoute && !isVerifiedAdmin;
-
-  // Never overlap order confirmation screen, typing in admin login, or maintenance screen
-  const suppressInstallPopup =
-    orderConfirmationVisible || adminLoginTyping || isMaintenanceBlocked || !authReady;
+  const suppressInstallPopup = adminLoginTyping || !authReady || onAdminRoute;
 
   return (
     <ErrorBoundary>
@@ -122,100 +211,44 @@ export default function App() {
           authReady={authReady}
           onBackToSite={() => navigateTo('/')}
           onTypingStateChange={setAdminLoginTyping}
+          settings={settings}
+          services={catalogServices}
         />
-      ) : MAINTENANCE_MODE && !authReady ? (
-        <div className="min-h-screen bg-[#122E22] text-[#F6F0E1] flex items-center justify-center p-6">
-          <p className="font-mono text-xs tracking-wider uppercase text-[#E6CA7E]">
-            Loading studio...
+      ) : !authReady ? (
+        <div className="min-h-screen bg-[#102F25] text-[#F6F0E1] flex items-center justify-center p-6">
+          <p className="font-mono text-xs tracking-wider uppercase text-[#E8CE78]">
+            Loading Shubham Digital Studio...
           </p>
         </div>
-      ) : isMaintenanceBlocked ? (
-        <MaintenanceScreen onOpenAdminLogin={() => navigateTo('/admin')} />
+      ) : !user ? (
+        <AuthPortal
+          language={language}
+          onChangeLanguage={handleChangeLanguage}
+          settings={settings}
+        />
       ) : (
-        <div className="min-h-screen bg-[#F6F0E1] text-[#15201B] flex flex-col">
-          <IntroVideoOverlay
-            externalVideoUrl={previewIntroUrl}
-            onExternalComplete={() => {
-              if (previewIntroUrl) {
-                URL.revokeObjectURL(previewIntroUrl);
-                setPreviewIntroUrl(null);
-              }
-            }}
-          />
-
-          {MAINTENANCE_MODE && isVerifiedAdmin && (
-            <div
-              role="status"
-              className="bg-[#122E22] text-[#F6F0E1] border-b border-[#C9A44C]/45 px-4 sm:px-8 py-2.5 text-xs flex flex-wrap items-center justify-between gap-3"
-            >
-              <p className="text-[#F6F0E1]/92">
-                <strong className="text-[#E6CA7E] font-semibold">Maintenance Mode Active</strong>
-                <span className="mx-2 text-[#C9A44C]/60" aria-hidden="true">
-                  ·
-                </span>
-                Public visitors are blocked. Viewing authenticated owner preview.
-              </p>
-              <button
-                type="button"
-                onClick={() => navigateTo('/admin')}
-                className="min-h-[30px] px-3 py-1 rounded-md bg-[#C9A44C] text-[#122E22] font-semibold hover:bg-[#E6CA7E] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Admin Panel
-              </button>
-            </div>
-          )}
-
-          <Navbar
-            language={language}
-            onChangeLanguage={setLanguage}
+        <>
+          <CustomerDashboard
             user={user}
-            authReady={authReady}
+            profile={profile}
+            language={language}
+            onChangeLanguage={handleChangeLanguage}
+            settings={settings}
+            services={catalogServices}
             isAppInstalled={pwa.isInstalled}
             onInstallAppClick={() => setManualInstallSignal((n) => n + 1)}
+            isVerifiedAdmin={isVerifiedAdmin}
+            onOpenAdmin={() => navigateTo('/admin')}
           />
 
-          <main className="flex-1">
-            <HeroSection />
-            <PosterShowcaseSection onSelectService={handleSelectAndScroll} />
-            <ServicesSection onSelectService={handleSelectAndScroll} />
-            <WebsiteProfilesSection onSelectService={handleSelectAndScroll} />
-            <PortfolioSection />
-            <PricingSection
-              selectedIds={(Object.keys(selectedServices) as ServiceId[]).filter(
-                (id) => selectedServices[id]
-              )}
-              onToggleOrAddService={handleSelectAndScroll}
-            />
-            <OrderFormSection
-              user={user}
-              authReady={authReady}
-              selectedServices={selectedServices}
-              onToggleService={handleToggleService}
-              onConfirmationChange={setOrderConfirmationVisible}
-              onOrderCreated={setLastOrderId}
-            />
-            <OrderStatusSection
-              user={user}
-              authReady={authReady}
-              lastOrderId={lastOrderId}
-            />
-            <AboutSection
-              userEmail={user?.email}
-              onPreviewIntroFile={(url) => setPreviewIntroUrl(url)}
-            />
-            <ReviewsSection user={user} />
-            <FaqSection />
-          </main>
-
-          <Footer
+          <FloatingWhatsAppButton
+            whatsappNumber={settings.whatsappNumber}
             language={language}
-            canInstallApp={!pwa.isInstalled}
-            onInstallAppClick={() => setManualInstallSignal((n) => n + 1)}
           />
-        </div>
+        </>
       )}
 
-      {!isMaintenanceBlocked && (
+      {!onAdminRoute && (
         <InstallAppPrompt
           language={language}
           canInstall={pwa.canInstall}

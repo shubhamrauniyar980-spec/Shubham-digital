@@ -31,11 +31,8 @@ export const ADMIN_USERNAME = 'Shubham_Gupta';
 // Internal admin email mapped silently to ADMIN_USERNAME (never shown in UI)
 export const ADMIN_EMAIL = 'admin@shubhamdigitalstudio.com';
 
-// TEMPORARY MAINTENANCE MODE:
-// Keeps the public website blocked with "We're Upgrading Our Experience. We'll Be Back Soon."
-// Owner/Admin login (/admin) and authenticated owner preview stay fully active.
-// Set to false ONLY when the owner explicitly authorizes public launch.
-export const MAINTENANCE_MODE = true;
+// Maintenance mode disabled — website is live and publicly accessible.
+export const MAINTENANCE_MODE = false;
 
 /**
  * Paste your real Firebase Web App config keys here when deploying outside AI Studio.
